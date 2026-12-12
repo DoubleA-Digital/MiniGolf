@@ -123,8 +123,57 @@ const THEME_RIDGES = {
     { salt: 10, r: 4300, h: 90, base: -20, rough: 0.5, col: '#2f7a46', top: '#4f9a52', snow: 2, haze: 0.25 } ] },
   frost: { layers: [
     { salt: 11, r: 5600, h: 1500, base: 200, rough: 1.25, col: '#5f6e86', top: '#7d8aa0', snow: 0.66, haze: 0.35 },
-    { salt: 12, r: 4300, h: 700, base: 60, rough: 1, col: '#34503f', top: '#58665e', snow: 0.8, haze: 0.15 } ] }
+    { salt: 12, r: 4300, h: 700, base: 60, rough: 1, col: '#34503f', top: '#58665e', snow: 0.8, haze: 0.15 } ] },
+  sakura: { layers: [
+    { salt: 13, r: 5600, h: 520, base: 80, rough: 0.9, col: '#8d93b8', top: '#aeb1cc', snow: 2, haze: 0.5 },
+    { salt: 14, r: 4300, h: 240, base: 25, rough: 0.7, col: '#46694a', top: '#c48aa8', snow: 2, haze: 0.24 } ] },
+  ember: { layers: [
+    { salt: 15, r: 5600, h: 650, base: 80, rough: 1.1, col: '#4a4242', top: '#6c5d58', snow: 2, haze: 0.36 },
+    { salt: 16, r: 4300, h: 300, base: 25, rough: 0.9, col: '#2d5532', top: '#4d7a3c', snow: 2, haze: 0.2 } ] },
+  tuscan: { layers: [
+    { salt: 17, r: 5600, h: 400, base: 60, rough: 0.55, col: '#8a6f92', top: '#b48ea4', snow: 2, haze: 0.46 },
+    { salt: 18, r: 4300, h: 190, base: 20, rough: 0.4, col: '#76763c', top: '#b89a52', snow: 2, haze: 0.2 } ] }
 };
+
+// a lone cone on the horizon: a smoking volcano, or a snow-capped peak
+function bigPeak(seed, x, z, R, H, o, fogHex, sun){
+  const rnd = mulberry32(seed);
+  const pts = [];
+  for (let i = 0; i <= 14; i++){
+    const t = i / 14;
+    pts.push(new THREE.Vector2(R * (0.1 + 0.9 * Math.pow(1 - t, 1.7)), t * H));
+  }
+  pts.push(new THREE.Vector2(R * 0.06, H * 0.95));
+  const g = new THREE.LatheGeometry(pts, 64);
+  const p = g.attributes.position, fog = new THREE.Color(fogHex), col = new THREE.Color(o.col), top = new THREE.Color(o.top);
+  const snow = new THREE.Color('#f5f7fb'), lava = new THREE.Color('#ff6a1e');
+  const ph = Array.from({ length: 4 }, () => rnd() * 6.28);
+  const cols = [];
+  for (let i = 0; i < p.count; i++){
+    const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i), a = Math.atan2(vz, vx), t = vy / H;
+    // gullies down the flanks
+    const n = Math.sin(a * 9 + ph[0]) * 0.5 + Math.sin(a * 23 + ph[1]) * 0.3 + Math.sin(a * 51 + ph[2]) * 0.2;
+    const k = 1 + n * 0.05 * (0.3 + t);
+    p.setXYZ(i, vx * k, vy + Math.sin(a * 5 + ph[3]) * H * 0.015 * (1 - t), vz * k);
+    // light the sunward flank, shade the far one
+    const nl = Math.hypot(vx, vz) || 1, lit = sun ? (vx / nl * sun[0] + vz / nl * sun[2]) / (Math.hypot(sun[0], sun[2]) || 1) : 0;
+    const streak = (0.9 + 0.1 * n) * (0.78 + 0.32 * lit);
+    let c = col.clone().lerp(top, Math.pow(t, 1.4)).multiplyScalar(streak);
+    if (o.snow){
+      const line = 0.7 + n * 0.08;
+      c.lerp(snow, Math.max(0, Math.min(1, (t - line) / 0.05)));
+    }
+    if (o.lava && t > 0.93) c.lerp(lava, 0.85);
+    c.lerp(fog, (1 - t) * 0.7 * (o.haze ?? 0.5) + (o.haze ?? 0.5) * 0.15);
+    cols.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+  m.position.set(x, -60, z);
+  m.renderOrder = -7;
+  m.frustumCulled = false;
+  return m;
+}
 
 // a closed band of mountains around the course: vertex-coloured, hazier at the foot
 function ridge(seed, cx, cz, L, fogHex, sea){
@@ -326,7 +375,9 @@ export class World {
     this.groundDots = new Dots(400, { depthTest: false, order: 6 }); // putt read, rollout
     this.flow = new Dots(420);                       // green-reading flow
     this.parts = new Dots(900, { order: 6 });       // particles
-    this.scene.add(this.dots.obj, this.groundDots.obj, this.flow.obj, this.parts.obj);
+    this.ambN = new Dots(700, { order: 4 });        // drifting petals and pollen
+    this.ambA = new Dots(500, { order: 4, additive: true });   // embers
+    this.scene.add(this.dots.obj, this.groundDots.obj, this.flow.obj, this.parts.obj, this.ambN.obj, this.ambA.obj);
     this.particles = [];
     this.buildTarget();
     this.buildClouds();
@@ -352,7 +403,7 @@ export class World {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    for (const d of [this.dots, this.groundDots, this.flow, this.parts]) if (d) d.mat.uniforms.pr.value = pr;
+    for (const d of [this.dots, this.groundDots, this.flow, this.parts, this.ambN, this.ambA]) if (d) d.mat.uniforms.pr.value = pr;
     this.pr = pr;
   }
 
@@ -371,6 +422,60 @@ export class World {
     this.hemi.groundColor.set(T.hemi[1]);
     this.hemi.intensity = T.hemi[2];
     this.scene.fog.color.set(T.fog);
+    this.setAmbient(T);
+  }
+
+  /* Things drifting in the air around the camera: blossom petals, embers, pollen. */
+  setAmbient(T){
+    this.ambN.clear(); this.ambA.clear();
+    this.ambient = null;
+    const A = T.ambient;
+    if (!A) return;
+    const rnd = mulberry32(73), n = Math.round(A.n * (this.quality === 'high' ? 1 : 0.45));
+    const P = [];
+    for (let i = 0; i < n; i++){
+      const c = new THREE.Color(A.colors[i % A.colors.length]);
+      P.push({ x: (rnd() - 0.5) * 140, y: rnd() * 50, z: (rnd() - 0.5) * 140, ph: rnd() * 6.28, sp: 0.6 + rnd() * 0.8,
+               s: 0.7 + rnd() * 0.6, r: c.r, g: c.g, b: c.b, init: false });
+    }
+    this.ambient = { kind: A.kind, P, dots: A.kind === 'ember' ? this.ambA : this.ambN };
+  }
+  stepAmbient(dt, wind){
+    const A = this.ambient;
+    if (!A) return;
+    const cam = this.camera.position, D = A.dots, BX = 70, t = this.t;
+    const base = A.kind === 'petal' ? 26 : A.kind === 'ember' ? 20 : 10;
+    const wx = 0.4 + wind * 0.12;
+    D.clear();
+    for (const p of A.P){
+      if (!p.init){ p.x += cam.x; p.z += cam.z; p.y += cam.y - 15; p.init = true; }
+      if (A.kind === 'petal'){
+        p.x += (wx + Math.sin(t * 1.3 * p.sp + p.ph) * 0.9) * dt;
+        p.y -= (0.55 + Math.sin(t * 2.1 + p.ph) * 0.25) * p.sp * dt;
+        p.z += Math.cos(t * 1.1 * p.sp + p.ph) * 0.7 * dt;
+      } else if (A.kind === 'ember'){
+        p.x += (wx * 0.6 + Math.sin(t * 0.9 + p.ph) * 0.5) * dt;
+        p.y += 0.9 * p.sp * dt;
+        p.z += Math.cos(t * 0.7 + p.ph) * 0.5 * dt;
+      } else {
+        p.x += (wx * 0.4 + Math.sin(t * 0.5 * p.sp + p.ph) * 0.35) * dt;
+        p.y += Math.sin(t * 0.8 + p.ph) * 0.2 * dt;
+        p.z += Math.cos(t * 0.6 * p.sp + p.ph) * 0.35 * dt;
+      }
+      // keep the swarm in a box that travels with the camera
+      if (p.x - cam.x > BX) p.x -= BX * 2; else if (p.x - cam.x < -BX) p.x += BX * 2;
+      if (p.z - cam.z > BX) p.z -= BX * 2; else if (p.z - cam.z < -BX) p.z += BX * 2;
+      const gy = this.terr ? this.groundAt(p.x, p.z) : 0;
+      if (p.y < gy + 0.05 || p.y > cam.y + 40){ p.y = A.kind === 'ember' ? gy + 0.1 : cam.y + 15 + Math.random() * 20; }
+      if (p.y < gy + 0.05) p.y = gy + 0.05;
+      const dx = p.x - cam.x, dy = p.y - cam.y, dz = p.z - cam.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 0.01;
+      let a = Math.min(1, d / 2) * (1 - Math.max(0, (d - 45) / 25));
+      if (a <= 0.01) continue;
+      if (A.kind === 'ember') a *= 0.55 + 0.45 * Math.sin(t * 7 * p.sp + p.ph);
+      else if (A.kind === 'petal') a *= 0.75 + 0.25 * Math.sin(t * 4 * p.sp + p.ph);     // petals turning over
+      D.push(p.x, p.y, p.z, p.r, p.g, p.b, a * (A.kind === 'pollen' ? 0.6 : 0.95), Math.min(16, Math.max(1.2, base * p.s / d)));
+    }
+    D.commit();
   }
 
   buildClouds(){
@@ -405,6 +510,7 @@ export class World {
       }
       const t = new THREE.CanvasTexture(cv);
       t.colorSpace = THREE.SRGBColorSpace;
+      t.userData.shared = true;
       tex.push(t);
     }
     this.clouds = new THREE.Group();
@@ -786,7 +892,12 @@ export class World {
       cactus: mk(new THREE.CapsuleGeometry(0.3, 1, 3, 10).translate(0, 0.5, 0)),
       arm: mk(new THREE.CapsuleGeometry(0.2, 1, 3, 8).translate(0, 0.5, 0)),
       mesa: mk(mesaGeometry()),
-      dune: mk(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2))
+      dune: mk(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2)),
+      blossom: many(3, i => canopyGeometry(811 + i * 13, { lumps: lumps + 1, seg: cs, rough: 0.3 })),
+      post: mk(new THREE.CylinderGeometry(0.12, 0.17, 1, 6).translate(0, 0.5, 0)),
+      box: mk(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)),
+      roof: mk(new THREE.ConeGeometry(0.72, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0)),
+      flower: mk(new THREE.IcosahedronGeometry(0.4, 0))
     };
     return this._tg[q];
   }
@@ -801,7 +912,9 @@ export class World {
     const mats = this._tm || (this._tm = {
       trunk: lam('#6b4a32'), birchTrunk: lam('#ece8de'), palmTrunk: lam('#9a7d5a'), leaf: lam('#ffffff'),
       frond: lam('#ffffff', false, THREE.DoubleSide), cactus: lam('#ffffff', true), rock: lam('#ffffff', true),
-      mesa: lam('#ffffff', true), dune: lam('#ffffff'), plain: new THREE.MeshLambertMaterial({ color: '#ffffff' })
+      mesa: lam('#ffffff', true), dune: lam('#ffffff'), plain: new THREE.MeshLambertMaterial({ color: '#ffffff' }),
+      solid: new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }),
+      glow: new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })
     });
     mats.cactus.vertexColors = false;          // capsules carry no colour attribute
     for (const m of Object.values(mats)) m.userData.shared = true;
@@ -881,7 +994,72 @@ export class World {
         add('mesa', G.mesa, mats.mesa, comp(t.x, t.y, t.z, t.r, t.h, t.r * (0.8 + v * 0.4), t.rot),
             hsl(0.04 + v * 0.03, 0.5, 0.45 + v * 0.1));
       } else if (t.kind === 'dune'){
-        add('dune', G.dune, mats.plain, comp(t.x, t.y - 2, t.z, t.r, t.h, t.r * 0.7, t.rot), hsl(0.2 + v * 0.03, 0.3, 0.38 + v * 0.08));
+        add('dune', G.dune, mats.plain, comp(t.x, t.y - 2, t.z, t.r, t.h, t.r * 0.7, t.rot),
+            T.duneHSL ? hsl(T.duneHSL[0] + v * 0.03, T.duneHSL[1], T.duneHSL[2] + v * 0.06) : hsl(0.2 + v * 0.03, 0.3, 0.38 + v * 0.08));
+      } else if (t.kind === 'sakura'){
+        // a dark, spreading trunk under three big clouds of blossom
+        const col = hsl(0.94 + v * 0.025, 0.82, 0.72 + v * 0.06), col2 = hsl(0.955 + v * 0.02, 0.78, 0.8);
+        add('trunk', G.trunk, mats.trunk, comp(t.x, t.y, t.z, sc * 0.85, t.trunk * sc + t.r * 0.35, sc * 0.85, t.rot), hsl(0.03, 0.25, 0.22));
+        const dx = Math.cos(t.rot) * t.r * 0.45 * sc, dz = -Math.sin(t.rot) * t.r * 0.45 * sc;
+        add('leaf', pick(G.blossom, v), mats.leaf, comp(t.x, t.y + t.h * sc, t.z, t.r * 1.05 * sc, t.r * 0.62 * sc, t.r * sc, t.rot), col);
+        add('leaf', pick(G.blossom, v + 0.3), mats.leaf, comp(t.x + dx, t.y + (t.h - t.r * 0.15) * sc, t.z + dz, t.r * 0.62 * sc, t.r * 0.45 * sc, t.r * 0.62 * sc, t.rot * 2), col2);
+        add('leaf', pick(G.blossom, v + 0.6), mats.leaf, comp(t.x - dx * 0.8, t.y + (t.h + t.r * 0.12) * sc, t.z - dz * 0.8, t.r * 0.55 * sc, t.r * 0.42 * sc, t.r * 0.55 * sc, t.rot * 3), col);
+      } else if (t.kind === 'jpine'){
+        // a leaning trunk with flat, layered pads of needles
+        const lean = 0.25 + v * 0.2, dx = Math.cos(t.rot), dz = -Math.sin(t.rot);
+        add('trunk', G.trunk, mats.trunk, comp(t.x, t.y, t.z, sc * 0.7, (t.trunk + t.r * 0.5) * sc, sc * 0.7, t.rot, 0, -lean), hsl(0.06, 0.2, 0.26));
+        const col = hsl(0.36 + v * 0.03, 0.38, 0.19 + v * 0.05);
+        for (let k = 0; k < 3; k++){
+          const up = t.trunk * sc * (0.75 + k * 0.32), out = up * Math.sin(lean) + (k - 1) * t.r * 0.35 * sc;
+          const rr = t.r * sc * (1 - k * 0.22);
+          add('leaf', pick(G.flat, v + k * 0.3), mats.leaf, comp(t.x + dx * out, t.y + up + t.r * 0.25 * sc, t.z + dz * out, rr, rr * 0.38, rr * 0.85, t.rot + k), col);
+        }
+      } else if (t.kind === 'lantern'){
+        const stone = hsl(0.1, 0.05, 0.55 + v * 0.1);
+        add('solid', G.post, mats.solid, comp(t.x, t.y, t.z, 1.4, 0.55, 1.4, t.rot), stone);
+        add('solid', G.box, mats.solid, comp(t.x, t.y + 0.5, t.z, 0.5, 0.06, 0.5, t.rot), stone);
+        add('glow', G.box, mats.glow, comp(t.x, t.y + 0.56, t.z, 0.3, 0.26, 0.3, t.rot), new THREE.Color(1.6, 1.1, 0.55));
+        add('solid', G.roof, mats.solid, comp(t.x, t.y + 0.82, t.z, 0.75, 0.32, 0.75, t.rot), stone);
+      } else if (t.kind === 'fern'){
+        // tree fern: a straight furry stem and a crown of arching fronds
+        add('trunk', G.palmTrunk, mats.palmTrunk, comp(t.x, t.y, t.z, sc * 0.9, t.trunk * sc, sc * 0.9, t.rot), hsl(0.07, 0.35, 0.28));
+        const col = hsl(0.27 + v * 0.03, 0.6, 0.3 + v * 0.05), py = t.y + t.trunk * sc;
+        for (let k = 0; k < 10; k++){
+          const L = t.r * sc * (0.95 + ((k * 0.37) % 1) * 0.3);
+          add('frond', G.frond, mats.frond, comp(t.x, py, t.z, L, L, L * 1.25, t.rot + k / 10 * Math.PI * 2, 0, 0.15 + ((k * 0.61 + v) % 1) * 0.35), col);
+        }
+      } else if (t.kind === 'ohia'){
+        add('trunk', G.trunk, mats.trunk, comp(t.x, t.y, t.z, sc * 0.75, t.trunk * sc + t.r * 0.4, sc * 0.75, t.rot), hsl(0.05, 0.15, 0.25));
+        add('leaf', pick(G.canopy, v), mats.leaf, comp(t.x, t.y + t.h * sc, t.z, t.r * sc, t.r * 0.7 * sc, t.r * sc, t.rot), hsl(0.27, 0.28, 0.25 + v * 0.05));
+        // red lehua blossoms scattered over the crown
+        for (let k = 0; k < 9; k++){
+          const a = t.rot + k * 2.4, e = 0.3 + ((k * 0.43) % 1) * 0.9;
+          add('flower', G.flower, mats.plain, comp(t.x + Math.cos(a) * Math.cos(e) * t.r * 0.92 * sc, t.y + t.h * sc + Math.sin(e) * t.r * 0.62 * sc,
+              t.z + Math.sin(a) * Math.cos(e) * t.r * 0.92 * sc, sc, sc, sc, a), hsl(0.99, 0.85, 0.45));
+        }
+      } else if (t.kind === 'cypress'){
+        // a tall dark flame: a pine cone squeezed thin
+        add('trunk', G.trunk, mats.trunk, comp(t.x, t.y, t.z, sc * 0.45, t.trunk * sc + t.r, sc * 0.45, t.rot));
+        const hgt = t.r * 3.6 * sc;
+        add('leaf', pick(G.pine, v), mats.leaf, comp(t.x, t.y + t.trunk * sc * 0.6 + hgt * 0.5, t.z, t.r * 0.62 * sc, hgt, t.r * 0.62 * sc, t.rot),
+            hsl(0.34 + v * 0.03, 0.42, 0.15 + v * 0.05));
+      } else if (t.kind === 'olive'){
+        // a gnarled leaning trunk under silvery grey-green pads
+        add('trunk', G.trunk, mats.trunk, comp(t.x, t.y, t.z, sc * 0.95, t.trunk * sc + t.r * 0.3, sc * 0.95, t.rot, 0.15, 0.2), hsl(0.08, 0.18, 0.34));
+        const col = hsl(0.19 + v * 0.03, 0.2, 0.42 + v * 0.06);
+        add('leaf', pick(G.canopy, v), mats.leaf, comp(t.x, t.y + t.h * sc, t.z, t.r * sc, t.r * 0.62 * sc, t.r * 0.9 * sc, t.rot), col);
+        add('leaf', pick(G.bush, v + 0.4), mats.leaf, comp(t.x + Math.cos(t.rot) * t.r * 0.4 * sc, t.y + (t.h + t.r * 0.25) * sc,
+            t.z - Math.sin(t.rot) * t.r * 0.4 * sc, t.r * 0.55 * sc, t.r * 0.42 * sc, t.r * 0.55 * sc, t.rot * 2), col.clone().offsetHSL(0, 0, 0.04));
+      } else if (t.kind === 'vine'){
+        add('leaf', pick(G.bush, v), mats.leaf, comp(t.x, t.y + 0.45, t.z, t.r, 0.85, 0.55, t.rot), hsl(0.24 + v * 0.04, 0.42, 0.27 + v * 0.05));
+      } else if (t.kind === 'villa'){
+        const wall = hsl(0.09 + v * 0.02, 0.38, 0.78), roofC = hsl(0.035, 0.55, 0.42);
+        add('solid', G.box, mats.solid, comp(t.x, t.y, t.z, t.r, t.h, t.r * 0.7, t.rot), wall);
+        add('solid', G.roof, mats.solid, comp(t.x, t.y + t.h, t.z, t.r * 0.98, t.h * 0.35, t.r * 0.7, t.rot), roofC);
+        if (v > 0.45){    // a little bell tower
+          add('solid', G.box, mats.solid, comp(t.x + Math.cos(t.rot) * t.r * 0.35, t.y, t.z - Math.sin(t.rot) * t.r * 0.35, t.r * 0.28, t.h * 1.7, t.r * 0.28, t.rot), wall);
+          add('solid', G.roof, mats.solid, comp(t.x + Math.cos(t.rot) * t.r * 0.35, t.y + t.h * 1.7, t.z - Math.sin(t.rot) * t.r * 0.35, t.r * 0.3, t.h * 0.3, t.r * 0.3, t.rot), roofC);
+        }
       } else {     // palo verde
         add('trunk', G.trunk, mats.trunk, comp(t.x, t.y, t.z, sc * 0.6, (t.trunk + 0.4) * sc, sc * 0.6, t.rot));
         add('leaf', pick(G.flat, v), mats.leaf, comp(t.x, t.y + t.h * sc, t.z, t.r * sc, t.r * 0.7 * sc, t.r * sc, t.rot),
@@ -977,6 +1155,53 @@ export class World {
         list.push({ x: p.x, z: p.z, y: inside(p) ? h.heightAt(p.x, p.z) : hAt(p.x, p.z),
                     kind, r, trunk, h: trunk + r * 1.7, rot: rnd() * 6, tint: rnd(), scale: 1 + rnd() * 0.6 });
       }
+    } else if (h.theme === 'sakura'){
+      for (let i = 0; i < 460; i++){
+        const p = ringPoint(-12, 420);
+        const u = rnd(), kind = u < 0.62 ? 'sakura' : u < 0.97 ? 'jpine' : 'lantern';
+        const r = kind === 'lantern' ? 0.55 : kind === 'jpine' ? 3 + rnd() * 1.5 : 4.5 + rnd() * 2.5;
+        const trunk = kind === 'lantern' ? 0 : 2.2 + rnd();
+        list.push({ x: p.x, z: p.z, y: inside(p) ? h.heightAt(p.x, p.z) : hAt(p.x, p.z), kind, r, trunk,
+                    h: kind === 'jpine' ? trunk + r * 0.45 : trunk + r * 0.62, rot: rnd() * 6, tint: rnd(), scale: kind === 'lantern' ? 1 : 1 + rnd() * 0.5 });
+      }
+    } else if (h.theme === 'ember'){
+      for (let i = 0; i < 80; i++){
+        const p = ringPoint(30, 650);
+        if (!offSea(p)) continue;
+        list.push({ x: p.x, z: p.z, y: hAt(p.x, p.z), kind: 'dune', r: 30 + rnd() * 60, h: 5 + rnd() * 14, rot: rnd() * 6, tint: rnd() });
+      }
+      for (let i = 0; i < 300; i++){
+        const p = ringPoint(-10, 300);
+        if (!offSea(p)) continue;
+        const u = rnd(), kind = u < 0.3 ? 'palm' : u < 0.55 ? 'fern' : u < 0.75 ? 'ohia' : 'rock';
+        const r = kind === 'rock' ? 1.5 + rnd() * 4 : kind === 'ohia' ? 3.5 + rnd() * 1.5 : 2.4 + rnd();
+        const trunk = kind === 'palm' ? 6 + rnd() * 4 : 2.2 + rnd() * 1.4;
+        list.push({ x: p.x, z: p.z, y: inside(p) ? h.heightAt(p.x, p.z) : hAt(p.x, p.z), kind, r, trunk,
+                    h: kind === 'ohia' ? trunk + r * 0.55 : trunk, rot: rnd() * 6, tint: rnd(), scale: 1 + rnd() * 0.3 });
+      }
+    } else if (h.theme === 'tuscan'){
+      // vineyards in long rows on the slopes, avenues of cypress, olive groves and a farmhouse or two
+      for (let blk = 0; blk < 7; blk++){
+        const c = ringPoint(40, 380), rot = rnd() * Math.PI, rows = 6 + Math.floor(rnd() * 5);
+        const ux = Math.cos(rot), uz = -Math.sin(rot);
+        for (let r = 0; r < rows; r++) for (let k = 0; k < 9; k++){
+          const along = (k - 4) * 5.5, across = (r - rows / 2) * 3.2;
+          const p = { x: c.x + ux * along - uz * across, z: c.z + uz * along + ux * across };
+          if (inside(p)) continue;
+          list.push({ x: p.x, z: p.z, y: hAt(p.x, p.z) + 6, kind: 'vine', r: 2.6, h: 1, rot: rot, tint: rnd() });
+        }
+      }
+      for (let i = 0; i < 300; i++){
+        const p = ringPoint(-12, 420);
+        const kind = rnd() < 0.45 ? 'cypress' : 'olive';
+        const r = kind === 'cypress' ? 1.3 + rnd() * 0.6 : 3 + rnd() * 1.4, trunk = kind === 'cypress' ? 1.2 : 1.6 + rnd() * 0.6;
+        list.push({ x: p.x, z: p.z, y: inside(p) ? h.heightAt(p.x, p.z) : hAt(p.x, p.z), kind, r, trunk,
+                    h: kind === 'cypress' ? trunk + r * 2.7 : trunk + r * 0.55, rot: rnd() * 6, tint: rnd(), scale: 1 + rnd() * 0.5 });
+      }
+      for (let i = 0; i < 5; i++){
+        const p = ringPoint(160, 700);
+        list.push({ x: p.x, z: p.z, y: hAt(p.x, p.z) + 4, kind: 'villa', r: 14 + rnd() * 10, h: 7 + rnd() * 4, rot: rnd() * 6, tint: rnd() });
+      }
     } else {
       for (let i = 0; i < 22; i++){
         const p = ringPoint(250, 1500);
@@ -995,6 +1220,36 @@ export class World {
     const R = THEME_RIDGES[h.theme] || THEME_RIDGES.pines;
     for (const layer of R.layers) this.sceneryGroup.add(ridge(h.seed + layer.salt, cx, cz, layer, T.fog, sea));
     if (sea) this.sceneryGroup.add(this.buildSea(h, sea));
+    // a landmark on the skyline, standing beyond the green
+    this.plume = null;
+    if (T.volcano || T.peak){
+      const dx = h.greenC.x - h.tee.x, dz = h.greenC.z - h.tee.z, L = Math.hypot(dx, dz) || 1;
+      const a = Math.atan2(dz / L, dx / L) + (rnd() - 0.5) * 0.9;
+      const px = cx + Math.cos(a) * 4000, pz = cz + Math.sin(a) * 4000;
+      if (T.volcano){
+        this.sceneryGroup.add(bigPeak(h.seed + 31, px, pz, 1300, 820, { col: '#3a3330', top: '#5a4c46', lava: true, haze: 0.45 }, T.fog, T.sun));
+        // a column of smoke drifting off the summit, lit warm from beneath
+        const map = this.clouds.children[0].material.map;
+        this.plume = new THREE.Group();
+        for (let i = 0; i < 9; i++){
+          const f = i / 8;
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: new THREE.Color('#ff9a5a').lerp(new THREE.Color('#8a817c'), Math.min(1, f * 2.5)),
+            transparent: true, depthWrite: false, fog: false, opacity: 0.75 - f * 0.4 }));
+          sp.material.userData.shared = false;
+          const s = 200 + f * 700;
+          sp.position.set(f * f * 700, 760 + f * 1000, f * 200);
+          sp.scale.set(s, s * 0.6, 1);
+          sp.renderOrder = -6;
+          sp.userData.base = sp.position.clone();
+          this.plume.add(sp);
+        }
+        this.plume.position.set(px, -60, pz);
+        this.sceneryGroup.add(this.plume);
+      } else {
+        const pk = T.peak;
+        this.sceneryGroup.add(bigPeak(h.seed + 37, px, pz, 1500, 900, { col: pk.col, top: pk.top, snow: pk.snow, haze: 0.45 }, T.fog, T.sun));
+      }
+    }
   }
 
   // links holes run beside the sea: a big plane past one side of the course
@@ -1313,6 +1568,11 @@ export class World {
     if (this.sun.castShadow && this.sunDir) this.followShadow();
     this.stepParticles(dt);
     this.stepFlow(dt);
+    this.stepAmbient(dt, windStrength);
+    if (this.plume) this.plume.children.forEach((sp, i) => {
+      const b = sp.userData.base;
+      sp.position.set(b.x + Math.sin(this.t * 0.05 + i) * 40, b.y + Math.sin(this.t * 0.04 + i * 1.7) * 25, b.z);
+    });
   }
   render(){ this.renderer.render(this.scene, this.camera); }
 

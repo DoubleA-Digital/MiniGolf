@@ -90,7 +90,7 @@ export const DIFFICULTY = {
              desc:'Fast meter, no aids, stronger wind' }
 };
 
-// Six courses with their own look and character. New ones go on the end:
+// Nine courses with their own look and character. New ones go on the end:
 // the menu's preview-hole seed comes from each course's position.
 export const THEMES = {
   pines: {
@@ -161,6 +161,51 @@ export const THEMES = {
     trees:0.75, treeKinds:['spruce', 'spruce', 'spruce', 'rock'], waterChance:0.3, bunkerMul:0.6,
     potBunkers:false, wind:[4, 16], snow:true, lieNames:{ deep:'Snow' }, lieColors:{ deep:'#eef4f8' },
     flag:'#1e6fff', marker:'#1e6fff', rock:[0.58, 0.06, 0.5], shadow:'rgba(70,90,130,0.36)'
+  },
+  sakura: {
+    name:'Sakura Gardens', tag:'SPRING', desc:'Cherry blossom in full bloom. Koi ponds, raked white sand and petals on the breeze.',
+    sky:['#6fa9e0', '#f6e3ea'], fog:'#efe0e6', sun:[0.45, 0.65, 0.4], sunColor:'#fff1ea', sunI:2.2,
+    hemi:['#fbe9f0', '#4d6b3a', 1.12],
+    fairway:'#62ad4a', fairway2:'#6eb955', green:'#6cc657', green2:'#7ad064', fringe:'#5fb14b',
+    rough:'#4f8f3d', deep:'#3f7a33', outer:'#4a7837', sand:'#f3efe4', water:'#2f6e73', waterTop:'#4fa3a0',
+    tee:'#64b04c', waste:null,
+    fairW:[16, 21], rough1:[12, 17], deepW:[18, 26], amp:3.2, bump:0.4, elev:[-6, 6],
+    trees:0.95, treeKinds:['sakura', 'sakura', 'sakura', 'jpine', 'jpine', 'lantern'], waterChance:0.62, bunkerMul:0.95,
+    potBunkers:false, wind:[0, 10], creek:0.35,
+    leaves:[[246, 184, 206], [238, 160, 190], [252, 214, 226], [226, 140, 172]],
+    flag:'#e0245e', marker:'#c41e3a', cloud:'#fff6fa', rock:[0.6, 0.05, 0.5],
+    ambient:{ kind:'petal', n:420, colors:['#ffc4d8', '#ffd9e6', '#f7a8c4', '#ffffff'] },
+    burst:'#f6a6c4', peak:{ col:'#5d6694', top:'#8e93b8', snow:true }
+  },
+  ember: {
+    name:'Ember Isle', tag:'VOLCANIC', desc:'Lush fairways cut through black lava fields. Black sand, ocean cliffs and a smoking volcano.',
+    sky:['#4e78a8', '#f1cfae'], fog:'#d9c3b0', sun:[-0.4, 0.55, -0.45], sunColor:'#ffdcb0', sunI:2.4,
+    hemi:['#f6dcc6', '#3b3530', 1.0],
+    fairway:'#4fa443', fairway2:'#5bb04c', green:'#5dbd4f', green2:'#6ac85b', fringe:'#4ea845',
+    rough:'#3d8638', deep:'#3d8638', outer:'#4a4541', sand:'#55504c', water:'#1b5c78', waterTop:'#2f8aa6',
+    tee:'#54aa47', waste:'#433e3a',
+    fairW:[16, 21], rough1:[6, 10], deepW:[26, 36], amp:4.2, bump:0.7, elev:[-8, 8],
+    trees:0.5, treeKinds:['palm', 'fern', 'fern', 'ohia', 'rock', 'rock'], waterChance:0.35, bunkerMul:1.05,
+    potBunkers:false, wind:[5, 18], sea:true, seaColor:'#1a5d7d',
+    flag:'#ff7a1a', marker:'#ff5a1a', cloud:'#f4e6dc', rock:[0.03, 0.08, 0.16], shadow:'rgba(30,20,20,0.4)',
+    lieNames:{ waste:'Lava Rock', bunker:'Black Sand' }, lieColors:{ waste:'#3a3532', bunker:'#5a5552' },
+    ambient:{ kind:'ember', n:260, colors:['#ff8a2a', '#ffb347', '#ff5a1a'] },
+    burst:'#2f5a2a', volcano:true, duneHSL:[0.05, 0.06, 0.16]
+  },
+  tuscan: {
+    name:'Tuscan Sunset', tag:'GOLDEN HOUR', desc:'Rolling vineyard country at sundown. Cypress avenues, olive groves and long shadows.',
+    sky:['#5a76b0', '#ffc58a'], fog:'#f0caa0', sun:[0.7, 0.34, 0.35], sunColor:'#ffc98c', sunI:2.5,
+    hemi:['#ffe9d2', '#4a5a2e', 1.1],
+    fairway:'#5c9e36', fairway2:'#68aa40', green:'#5fb444', green2:'#6cbf4f', fringe:'#58a23a',
+    rough:'#6f8a38', deep:'#bfa65e', outer:'#a99a58', sand:'#eed6a6', water:'#3f6f7c', waterTop:'#5d98a4',
+    tee:'#62a43c', waste:null,
+    fairW:[17, 23], rough1:[9, 14], deepW:[22, 32], amp:5, bump:0.45, elev:[-11, 11],
+    trees:0.8, treeKinds:['cypress', 'cypress', 'cypress', 'olive', 'olive'], waterChance:0.2, bunkerMul:1.1,
+    potBunkers:false, wind:[2, 12],
+    flag:'#7a1f3d', marker:'#b5462a', cloud:'#ffe0c4', rock:[0.08, 0.2, 0.62], shadow:'rgba(90,50,40,0.4)',
+    lieNames:{ deep:'Dry Grass' },
+    ambient:{ kind:'pollen', n:220, colors:['#fff1c4', '#ffe08a', '#ffffff'] },
+    burst:'#5f7a2e'
   }
 };
 

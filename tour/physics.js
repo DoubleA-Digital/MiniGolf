@@ -147,9 +147,10 @@ export function simulate(hole, st, opts = {}){
           let inside = false;
           const yy = st.p.y - tr.y;
           if (tr.kind === 'cactus') inside = yy < tr.trunk && Math.hypot(dx, dz) < 0.55;
-          else if (tr.kind === 'rock' || tr.kind === 'gorse') inside = yy < tr.h * 2 && Math.hypot(dx, dz) < tr.r;
+          else if (tr.kind === 'rock' || tr.kind === 'gorse' || tr.kind === 'lantern') inside = yy < tr.h * 2 && Math.hypot(dx, dz) < tr.r;
           else {
-            const cy = tr.h, ry = tr.kind === 'pine' || tr.kind === 'spruce' ? tr.r * 1.6 : tr.kind === 'palm' ? tr.r * 0.5 : tr.r * 0.9;
+            const cy = tr.h, ry = tr.kind === 'pine' || tr.kind === 'spruce' ? tr.r * 1.6 : tr.kind === 'cypress' ? tr.r * 2.8 :
+                       tr.kind === 'palm' || tr.kind === 'fern' ? tr.r * 0.5 : tr.kind === 'jpine' ? tr.r * 0.6 : tr.r * 0.9;
             const ex = dx / tr.r, ey = (yy - cy) / ry, ez = dz / tr.r;
             inside = ex * ex + ey * ey + ez * ez < 1 || (yy < tr.trunk && Math.hypot(dx, dz) < 0.35);
           }

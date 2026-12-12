@@ -659,7 +659,7 @@ function stepShot(dt){
       if (e.speed > 3) world.burst(e, e.surf === 'bunker' ? 40 : 12, c, { up: 2 + e.speed * 0.08, speed: 1.2, life: 0.7, size: 3.5 });
     } else if (e.type === 'tree'){
       sfx.tree();
-      world.burst(e, 30, '#3f7a35', { up: 1, speed: 3, life: 1.4, size: 4, grav: 3 });
+      world.burst(e, 30, h.T.burst || '#3f7a35', { up: 1, speed: 3, life: 1.4, size: 4, grav: 3 });
       toast('Timber!', '');
     } else if (e.type === 'splash'){
       sfx.splash();
@@ -2018,7 +2018,28 @@ const COURSE_ART = {
     <path d="M17 17 L22 10 L27 16 L24 15 L21 18Z M49 12 L54 6 L60 13 L56 12 L53 15Z M92 21 L96 16 L101 21 L98 20Z" fill="#f4f7fa"/>
     <path d="M0 46 Q40 38 80 44 T120 42 V64 H0Z" fill="#eef3f7"/><path d="M14 64 Q44 48 74 52 T120 54 V64Z" fill="#5c9e48"/>
     <path d="M10 46 l5-13 5 13z M100 44 l5-14 5 14z" fill="#24443a"/><ellipse cx="78" cy="54" rx="10" ry="2.6" fill="#73c260"/>
-    <path d="M80 54 V41" stroke="#fff" stroke-width="1"/><path d="M80 41 l6 2 -6 2z" fill="#1e6fff"/></svg>`
+    <path d="M80 54 V41" stroke="#fff" stroke-width="1"/><path d="M80 41 l6 2 -6 2z" fill="#1e6fff"/></svg>`,
+  sakura: `<svg viewBox="0 0 120 64" preserveAspectRatio="none"><defs><linearGradient id="gs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fa9e0"/><stop offset="1" stop-color="#f6e3ea"/></linearGradient></defs>
+    <rect width="120" height="64" fill="url(#gs)"/><path d="M58 36 L78 14 L98 36Z" fill="#9aa0c4"/><path d="M72 21 L78 14 L84 21 L80 20 L78 23 L75 20Z" fill="#fff"/>
+    <path d="M0 42 Q30 34 60 40 T120 38 V64 H0Z" fill="#4f8f3d"/><path d="M0 52 Q40 44 70 50 T120 48 V64 H0Z" fill="#62ad4a"/>
+    <ellipse cx="30" cy="55" rx="10" ry="2.6" fill="#4fa3a0"/><path d="M13 44 V36 M104 42 V34" stroke="#4a2e24" stroke-width="2"/>
+    <circle cx="10" cy="33" r="7" fill="#f7b8cf"/><circle cx="17" cy="31" r="6" fill="#ffd2e2"/><circle cx="101" cy="31" r="7" fill="#f7b8cf"/><circle cx="108" cy="33" r="5" fill="#ffd2e2"/>
+    <ellipse cx="70" cy="50" rx="11" ry="3" fill="#7ad064"/><path d="M72 50 V37" stroke="#fff" stroke-width="1"/><path d="M72 37 l6 2 -6 2z" fill="#e0245e"/>
+    <circle cx="45" cy="20" r="1" fill="#ffc4d8"/><circle cx="52" cy="28" r="1" fill="#ffc4d8"/><circle cx="88" cy="44" r="1" fill="#fff"/></svg>`,
+  ember: `<svg viewBox="0 0 120 64" preserveAspectRatio="none"><defs><linearGradient id="ge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4e78a8"/><stop offset="1" stop-color="#f1cfae"/></linearGradient></defs>
+    <rect width="120" height="64" fill="url(#ge)"/><path d="M78 12 q8 -6 20 -4 q-6 4 -14 6z" fill="#8a817c" opacity=".8"/><path d="M50 38 L76 14 L82 14 L110 38Z" fill="#3e3532"/><path d="M76 14 h6 l-1 3 h-4z" fill="#ff6a1e"/>
+    <rect y="36" width="120" height="6" fill="#1a5d7d"/><path d="M0 42 Q25 37 50 42 T120 41 V64 H0Z" fill="#35312f"/>
+    <path d="M0 52 Q40 45 70 51 T120 49 V64 H0Z" fill="#4fa443"/><ellipse cx="38" cy="55" rx="6" ry="2" fill="#4b4744"/>
+    <path d="M14 50 q2 -10 0 -16" stroke="#7a5a40" stroke-width="1.6" fill="none"/><path d="M14 34 q-7 0 -9 4 M14 34 q7 0 9 4 M14 34 q-3 -5 -8 -5 M14 34 q3 -5 8 -5" stroke="#3d8a32" stroke-width="2" fill="none"/>
+    <ellipse cx="72" cy="51" rx="11" ry="3" fill="#6ac85b"/><path d="M74 51 V38" stroke="#fff" stroke-width="1"/><path d="M74 38 l6 2 -6 2z" fill="#ff7a1a"/>
+    <circle cx="92" cy="30" r=".9" fill="#ffb347"/><circle cx="98" cy="24" r=".7" fill="#ff8a2a"/></svg>`,
+  tuscan: `<svg viewBox="0 0 120 64" preserveAspectRatio="none"><defs><linearGradient id="gt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a76b0"/><stop offset=".75" stop-color="#ffc58a"/></linearGradient></defs>
+    <rect width="120" height="64" fill="url(#gt)"/><circle cx="96" cy="32" r="7" fill="#ffe2a8"/><path d="M0 38 Q30 28 60 36 T120 32 V64 H0Z" fill="#b48ea4" opacity=".7"/>
+    <path d="M0 44 Q30 36 60 42 T120 40 V64 H0Z" fill="#b89a52"/><path d="M0 54 Q40 46 70 52 T120 50 V64 H0Z" fill="#86b24f"/>
+    <rect x="34" y="34" width="10" height="6" fill="#efd9b8"/><path d="M33 34 l6 -3 6 3z" fill="#b5462a"/>
+    <path d="M16 46 q-2 -9 1 -16 q3 7 1 16z M22 45 q-2 -8 1 -14 q3 6 1 14z M100 44 q-2 -9 1 -16 q3 7 1 16z" fill="#24442a"/>
+    <path d="M50 50 l30 -3 M52 53 l30 -3" stroke="#6f8a3a" stroke-width="1" opacity=".6"/>
+    <ellipse cx="72" cy="53" rx="11" ry="3" fill="#84c85b"/><path d="M74 53 V40" stroke="#fff" stroke-width="1"/><path d="M74 40 l6 2 -6 2z" fill="#7a1f3d"/></svg>`
 };
 function paintMenu(){
   const bests = loadBests();

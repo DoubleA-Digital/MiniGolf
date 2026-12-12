@@ -86,10 +86,11 @@ export function paintPixels(h, region, ppy, opts = {}){
         }
       }
       // fallen leaves in the long grass
-      if (T.leaves && (surf === 'rough' || surf === 'deep')){
+      if (T.leaves && (surf === 'rough' || surf === 'deep' || (Array.isArray(T.leaves) && surf === 'fringe'))){
         const lf = hash(i * 3 + 1, j * 5 + 2);
         if (lf > (surf === 'deep' ? 0.91 : 0.965)){
-          const L = LEAF[Math.floor(hash(i, j) * LEAF.length)], w = surf === 'deep' ? 0.75 : 0.55;
+          const LP = Array.isArray(T.leaves) ? T.leaves : LEAF;
+          const L = LP[Math.floor(hash(i, j) * LP.length)], w = surf === 'deep' ? 0.75 : 0.55;
           base = [base[0] + (L[0] - base[0]) * w, base[1] + (L[1] - base[1]) * w, base[2] + (L[2] - base[2]) * w];
           k = 0.9 + lf * 0.12;
         }
