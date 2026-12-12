@@ -404,15 +404,8 @@ export function genHole(seed, par, themeKey, opts = {}){
     else if (kind === 'maple'){ r = rr(4, 6); trunk = rr(2.2, 3.2); h = trunk + r * 0.75; }
     else if (kind === 'spruce'){ r = rr(2.8, 4.2); trunk = rr(1.2, 2); h = trunk + r * 1.7; }
     else if (kind === 'palm'){ r = rr(2.6, 3.6); trunk = rr(6, 9); h = trunk; }
-    else if (kind === 'sakura'){ r = rr(4, 6); trunk = rr(2, 2.9); h = trunk + r * 0.62; }
-    else if (kind === 'jpine'){ r = rr(3, 4.4); trunk = rr(2.6, 3.6); h = trunk + r * 0.45; }
-    else if (kind === 'lantern'){ r = 0.55; trunk = 0; h = 0.75; }
-    else if (kind === 'fern'){ r = rr(2.2, 3); trunk = rr(2.2, 3.6); h = trunk; }
-    else if (kind === 'ohia'){ r = rr(3.4, 5); trunk = rr(2.2, 3.2); h = trunk + r * 0.55; }
-    else if (kind === 'cypress'){ r = rr(1.6, 2.2); trunk = rr(1, 1.6); h = trunk + r * 2.7; }
-    else if (kind === 'olive'){ r = rr(3, 4.2); trunk = rr(1.5, 2.2); h = trunk + r * 0.55; }
     else { r = rr(2.6, 3.6); trunk = rr(1.4, 2); h = trunk + r * 0.6; }   // palo verde
-    if (!okForTree(x, z, kind === 'gorse' || kind === 'rock' || kind === 'lantern' ? 0 : r * 0.4)) return;
+    if (!okForTree(x, z, kind === 'gorse' || kind === 'rock' ? 0 : r * 0.4)) return;
     trees.push({ x, z, kind, r, h, trunk, rot: rnd() * TAU, tint: rnd(), y: 0 });
   };
   const density = T.trees;
